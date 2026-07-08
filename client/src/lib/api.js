@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:5000/api';
+const API_URL = '/api';
 
 const fetchWithAuth = async (endpoint, options = {}) => {
   const token = localStorage.getItem('token');
@@ -26,6 +26,9 @@ export const loginUser = (email, password) =>
 
 export const registerUser = (email, password) => 
   fetchWithAuth('/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) });
+
+export const googleLogin = (credential) => 
+  fetchWithAuth('/auth/google-login', { method: 'POST', body: JSON.stringify({ credential }) });
 
 export const summarizeEmail = (emailText) => 
   fetchWithAuth('/summarize', { method: 'POST', body: JSON.stringify({ emailText }) });

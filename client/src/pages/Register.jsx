@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail } from 'lucide-react';
-import { registerUser } from '../lib/api';
+import { registerUser, googleLogin } from '../lib/api';
 import useAuth from '../store/useAuth';
+import { GoogleLogin } from '@react-oauth/google';
 
 export default function Register() {
   const [email, setEmail] = useState('');
@@ -92,17 +93,48 @@ export default function Register() {
                 <div className="w-full border-t border-zinc-300" />
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="bg-white px-2 text-zinc-500">Already have an account?</span>
+                <span className="bg-white px-2 text-zinc-500">Or continue with</span>
               </div>
             </div>
 
+            <div className="mt-6 flex justify-center">
+              <GoogleLogin
+                onSuccess={async (credentialResponse) => {
+                  try {
+                    setLoading(true);
+                    const { user, token } = await googleLogin(credentialResponse.credential);
+                    login(user, token);
+                    navigate('/dashboard');
+                  } catch (err) {
+                    setError(err.message);
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                onError={() => {
+                  setError('Google Login Failed');
+                }}
+              />
+            </div>
+
             <div className="mt-6">
-              <Link
-                to="/login"
-                className="flex w-full justify-center rounded-md border border-zinc-300 bg-white py-2 px-4 text-sm font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 transition-colors"
-              >
-                Sign in instead
-              </Link>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-zinc-300" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-white px-2 text-zinc-500">Already have an account?</span>
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <Link
+                  to="/login"
+                  className="flex w-full justify-center rounded-md border border-zinc-300 bg-white py-2 px-4 text-sm font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 transition-colors"
+                >
+                  Sign in instead
+                </Link>
+              </div>
             </div>
           </div>
         </div>

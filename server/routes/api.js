@@ -11,18 +11,27 @@ const GEMINI_MODEL = 'gemini-3.5-flash';
 // Simple in-memory store for guest IP rate limiting
 const guestRateLimits = new Map();
 
+// In-memory store for free-tier IP usage: IP -> { dateString, count }
+const freeTierIpUsage = new Map();
+
 // Utility to sleep
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-const callGeminiWithBackoff = async (emailText) => {
+const callGeminiWithBackoff = async (emailText, isFreeTier = false) => {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const wordLimit = process.env.FREE_TIER_WORD_LIMIT || 50;
+  
   const prompt = `Summarize the following email and return STRICTLY a JSON object with this exact schema:
 {
   "summary": "A 2-3 sentence TL;DR summary",
   "action_items": ["Action item 1", "Action item 2"],
   "urgency": "Urgent" | "Normal" | "Low priority",
-  "sentiment": "Positive" | "Neutral" | "Negative"
+  "sentiment": "Positive" | "Neutral" | "Negative",
+  "is_spam": boolean,
+  "likely_ad": boolean,
+  "bias_label": "None" | "Slight" | "High"
 }
+${isFreeTier ? `\nEnsure the summary is strictly under ${wordLimit} words.` : ''}
 
 Email Content:
 ${emailText}
@@ -73,7 +82,7 @@ router.post('/summarize-guest', async (req, res) => {
     }
 
     guestRateLimits.set(ip, now);
-    const resultJson = await callGeminiWithBackoff(emailText);
+    const resultJson = await callGeminiWithBackoff(emailText, true); // Guests are free tier
     
     res.json({
       id: 'guest-' + Date.now(),
@@ -99,9 +108,29 @@ router.post('/summarize', authenticate, async (req, res) => {
     }
 
     const userId = req.user.id;
+    const ip = req.ip || req.connection.remoteAddress;
+
+    // Check tier
+    const userStmt = db.prepare('SELECT tier FROM users WHERE id = ?');
+    const userRow = userStmt.get(userId);
+    const isFreeTier = userRow ? userRow.tier === 'free' : true;
+
+    const today = new Date().toISOString().split('T')[0];
+
+    // IP rate limit for free tier
+    if (isFreeTier) {
+      let usage = freeTierIpUsage.get(ip) || { dateString: today, count: 0 };
+      if (usage.dateString !== today) {
+        usage = { dateString: today, count: 0 };
+      }
+      if (usage.count >= DAILY_LIMIT) {
+        return res.status(429).json({ error: 'IP rate limit reached for free tier. Please upgrade.' });
+      }
+      usage.count += 1;
+      freeTierIpUsage.set(ip, usage);
+    }
 
     // Check usage
-    const today = new Date().toISOString().split('T')[0];
     const countStmt = db.prepare(`
       SELECT count(*) as count FROM summaries 
       WHERE user_id = ? AND date(created_at) = ?
@@ -113,7 +142,7 @@ router.post('/summarize', authenticate, async (req, res) => {
     }
 
     // Call Gemini
-    const resultJson = await callGeminiWithBackoff(emailText);
+    const resultJson = await callGeminiWithBackoff(emailText, isFreeTier);
 
     // Save to DB
     const insertStmt = db.prepare(`

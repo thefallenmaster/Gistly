@@ -119,6 +119,21 @@ export default function SummaryCard({ data, isLoading, isError, onRetry, loading
                   {data.sentiment}
                 </span>
               )}
+              {data.is_spam && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-red-100 text-red-700 border-red-200">
+                  Spam
+                </span>
+              )}
+              {data.likely_ad && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-orange-100 text-orange-700 border-orange-200">
+                  Ad
+                </span>
+              )}
+              {data.bias_label && data.bias_label !== 'None' && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border bg-purple-100 text-purple-700 border-purple-200">
+                  Bias: {data.bias_label}
+                </span>
+              )}
             </div>
 
             <h3 className="text-lg font-semibold text-zinc-900 mb-2">Summary</h3>

@@ -9,6 +9,7 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
+    tier TEXT DEFAULT 'free',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -21,5 +22,11 @@ db.exec(`
     FOREIGN KEY(user_id) REFERENCES users(id)
   );
 `);
+
+try {
+  db.exec(`ALTER TABLE users ADD COLUMN tier TEXT DEFAULT 'free'`);
+} catch (err) {
+  // Column already exists, ignore
+}
 
 module.exports = db;
